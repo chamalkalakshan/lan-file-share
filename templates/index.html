@@ -1,0 +1,647 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>LAN Share — {{ device_name }}</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg:          #0d1117;
+      --surface:     #161b22;
+      --card:        #21262d;
+      --border:      #30363d;
+      --text:        #e6edf3;
+      --muted:       #8b949e;
+      --accent:      #6366f1;
+      --accent-h:    #818cf8;
+      --success:     #3fb950;
+      --danger:      #f85149;
+      --radius:      8px;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      font-size: 14px;
+    }
+
+    /* ── Header ────────────────────────────────────────────────── */
+    header {
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      height: 54px;
+      padding: 0 20px;
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      flex-shrink: 0;
+    }
+
+    .logo {
+      font-size: 16px;
+      font-weight: 700;
+      color: var(--accent);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      letter-spacing: -0.3px;
+    }
+
+    .logo svg { flex-shrink: 0; }
+
+    .device-pill {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 3px 12px;
+      font-size: 12px;
+      color: var(--muted);
+    }
+    .device-pill b { color: var(--text); font-weight: 600; }
+
+    .header-spacer { flex: 1; }
+
+    #discovery-status {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    /* ── Layout ────────────────────────────────────────────────── */
+    .main { display: flex; flex: 1; overflow: hidden; }
+
+    /* ── Sidebar ───────────────────────────────────────────────── */
+    aside {
+      width: 230px;
+      background: var(--surface);
+      border-right: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      flex-shrink: 0;
+    }
+
+    .sidebar-head {
+      padding: 14px 16px;
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: var(--muted);
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .badge {
+      background: var(--accent);
+      color: #fff;
+      font-size: 10px;
+      font-weight: 700;
+      border-radius: 10px;
+      padding: 1px 7px;
+      letter-spacing: 0;
+      text-transform: none;
+    }
+
+    #peers-list { flex: 1; overflow-y: auto; padding: 6px; }
+
+    .peer-item {
+      padding: 9px 11px;
+      border-radius: var(--radius);
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      transition: background 0.12s;
+      border: 1px solid transparent;
+    }
+    .peer-item:hover { background: var(--card); }
+    .peer-item.active {
+      background: rgba(99,102,241,.12);
+      border-color: rgba(99,102,241,.35);
+    }
+
+    .dot {
+      width: 8px; height: 8px;
+      border-radius: 50%;
+      background: var(--success);
+      box-shadow: 0 0 5px var(--success);
+      flex-shrink: 0;
+    }
+
+    .peer-info { flex: 1; min-width: 0; }
+    .peer-name { font-size: 13px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .peer-addr { font-size: 11px; color: var(--muted); margin-top: 1px; }
+
+    .no-peers { padding: 28px 16px; text-align: center; color: var(--muted); font-size: 13px; line-height: 1.6; }
+    .no-peers-icon { font-size: 36px; margin-bottom: 10px; opacity: .4; }
+
+    .sidebar-foot { padding: 10px; border-top: 1px solid var(--border); }
+    .btn-back {
+      width: 100%;
+      justify-content: center;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    /* ── Content ───────────────────────────────────────────────── */
+    .content { flex: 1; display: flex; flex-direction: column; overflow: hidden; }
+
+    .tabs {
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      padding: 0 20px;
+      display: flex;
+      flex-shrink: 0;
+    }
+
+    .tab {
+      padding: 14px 14px;
+      font-size: 13px;
+      font-weight: 500;
+      color: var(--muted);
+      cursor: pointer;
+      border-bottom: 2px solid transparent;
+      transition: color 0.12s;
+      white-space: nowrap;
+    }
+    .tab:hover { color: var(--text); }
+    .tab.active { color: var(--accent); border-bottom-color: var(--accent); }
+
+    .file-area { flex: 1; overflow-y: auto; padding: 20px; }
+
+    /* ── Upload zone ───────────────────────────────────────────── */
+    .upload-zone {
+      border: 2px dashed var(--border);
+      border-radius: var(--radius);
+      padding: 28px 20px;
+      text-align: center;
+      cursor: pointer;
+      transition: border-color 0.15s, background 0.15s;
+      margin-bottom: 18px;
+      position: relative;
+    }
+    .upload-zone:hover, .upload-zone.over {
+      border-color: var(--accent);
+      background: rgba(99,102,241,.05);
+    }
+    .upload-zone input {
+      position: absolute; inset: 0;
+      opacity: 0; cursor: pointer; width: 100%; height: 100%;
+    }
+    .upload-icon { font-size: 32px; margin-bottom: 8px; }
+    .upload-hint { color: var(--muted); font-size: 13px; }
+    .upload-hint b { color: var(--accent); }
+
+    /* ── Upload progress ───────────────────────────────────────── */
+    #upload-progress { margin-bottom: 4px; }
+
+    .prog-item {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 10px 14px;
+      margin-bottom: 8px;
+    }
+    .prog-row { display: flex; justify-content: space-between; font-size: 12px; margin-bottom: 6px; }
+    .prog-pct { color: var(--muted); }
+    .prog-bar { height: 4px; background: var(--border); border-radius: 2px; overflow: hidden; }
+    .prog-fill { height: 100%; background: var(--accent); border-radius: 2px; transition: width 0.2s; }
+
+    /* ── File grid ─────────────────────────────────────────────── */
+    .file-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+      gap: 12px;
+    }
+
+    .file-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      transition: border-color 0.15s, transform 0.15s, box-shadow 0.15s;
+    }
+    .file-card:hover {
+      border-color: rgba(99,102,241,.5);
+      transform: translateY(-1px);
+      box-shadow: 0 4px 12px rgba(0,0,0,.3);
+    }
+
+    .file-icon { font-size: 28px; }
+    .file-name { font-size: 13px; font-weight: 500; word-break: break-all; line-height: 1.4; }
+    .file-size { font-size: 11px; color: var(--muted); }
+    .file-actions { display: flex; gap: 6px; margin-top: auto; padding-top: 4px; }
+
+    /* ── Buttons ───────────────────────────────────────────────── */
+    .btn {
+      border: none; border-radius: 6px;
+      padding: 6px 11px;
+      font-size: 12px; font-weight: 500;
+      cursor: pointer;
+      display: inline-flex; align-items: center; gap: 4px;
+      text-decoration: none;
+      transition: background 0.12s, color 0.12s;
+      white-space: nowrap;
+    }
+    .btn-primary { background: var(--accent); color: #fff; }
+    .btn-primary:hover { background: var(--accent-h); }
+    .btn-ghost { background: transparent; color: var(--muted); border: 1px solid var(--border); }
+    .btn-ghost:hover { background: var(--card); color: var(--text); }
+    .btn-danger { background: transparent; color: var(--danger); border: 1px solid rgba(248,81,73,.35); }
+    .btn-danger:hover { background: rgba(248,81,73,.1); }
+    .btn-sm { padding: 4px 9px; font-size: 11px; }
+
+    /* ── Empty state ───────────────────────────────────────────── */
+    .empty {
+      grid-column: 1 / -1;
+      text-align: center;
+      padding: 52px 20px;
+      color: var(--muted);
+    }
+    .empty-icon { font-size: 44px; margin-bottom: 12px; opacity: .35; }
+    .empty-text { font-size: 13px; line-height: 1.7; }
+
+    /* ── Spinner ───────────────────────────────────────────────── */
+    .spin {
+      display: inline-block;
+      width: 16px; height: 16px;
+      border: 2px solid var(--border);
+      border-top-color: var(--accent);
+      border-radius: 50%;
+      animation: spin .6s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* ── Toasts ────────────────────────────────────────────────── */
+    #toasts {
+      position: fixed; bottom: 18px; right: 18px;
+      display: flex; flex-direction: column; gap: 8px;
+      z-index: 9999;
+    }
+    .toast {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 11px 16px;
+      font-size: 13px;
+      display: flex; align-items: center; gap: 8px;
+      box-shadow: 0 6px 20px rgba(0,0,0,.45);
+      animation: slide-in .2s ease;
+      max-width: 320px;
+    }
+    .toast.success { border-left: 3px solid var(--success); }
+    .toast.error   { border-left: 3px solid var(--danger); }
+    .toast.info    { border-left: 3px solid var(--accent); }
+
+    @keyframes slide-in {
+      from { transform: translateX(110%); opacity: 0; }
+      to   { transform: translateX(0);    opacity: 1; }
+    }
+
+    /* ── Scrollbar ─────────────────────────────────────────────── */
+    ::-webkit-scrollbar { width: 5px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+    ::-webkit-scrollbar-thumb:hover { background: var(--muted); }
+  </style>
+</head>
+<body>
+
+<!-- ── Header ─────────────────────────────────────────────────────────── -->
+<header>
+  <div class="logo">
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none"
+         stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M5 12.55a11 11 0 0 1 14.08 0"/>
+      <path d="M1.42 9a16 16 0 0 1 21.16 0"/>
+      <path d="M8.53 16.11a6 6 0 0 1 6.95 0"/>
+      <circle cx="12" cy="20" r="1"/>
+    </svg>
+    LAN Share
+  </div>
+  <div class="device-pill">This device: <b>{{ device_name }}</b></div>
+  <div class="header-spacer"></div>
+  <div id="discovery-status">
+    <span class="spin" style="width:12px;height:12px;border-width:1.5px"></span>
+    Scanning network…
+  </div>
+</header>
+
+<!-- ── Main ───────────────────────────────────────────────────────────── -->
+<div class="main">
+
+  <!-- Sidebar: peer list -->
+  <aside>
+    <div class="sidebar-head">
+      Nearby Devices
+      <span class="badge" id="peer-count">0</span>
+    </div>
+
+    <div id="peers-list">
+      <div class="no-peers">
+        <div class="no-peers-icon">📡</div>
+        Scanning for devices…<br>Start LAN Share on other computers on the same network.
+      </div>
+    </div>
+
+    <div class="sidebar-foot">
+      <button class="btn btn-ghost btn-back" onclick="showMyFiles()">← My Files</button>
+    </div>
+  </aside>
+
+  <!-- Content -->
+  <div class="content">
+
+    <div class="tabs">
+      <div class="tab active" id="tab-mine" onclick="switchTab('mine')">📂 My Files</div>
+      <div class="tab" id="tab-peer" onclick="switchTab('peer')" style="display:none">
+        💻 <span id="peer-tab-label">Peer Files</span>
+      </div>
+    </div>
+
+    <div class="file-area">
+
+      <!-- My Files view -->
+      <div id="view-mine">
+        <div class="upload-zone" id="upload-zone">
+          <input type="file" multiple id="file-input" />
+          <div class="upload-icon">📤</div>
+          <div class="upload-hint"><b>Click to upload</b> or drag &amp; drop files here</div>
+        </div>
+        <div id="upload-progress"></div>
+        <div class="file-grid" id="my-files"></div>
+      </div>
+
+      <!-- Peer Files view -->
+      <div id="view-peer" style="display:none">
+        <div class="file-grid" id="peer-files"></div>
+      </div>
+
+    </div><!-- /file-area -->
+  </div><!-- /content -->
+</div><!-- /main -->
+
+<div id="toasts"></div>
+
+<script>
+  /* ─── State ──────────────────────────────────────────────────────────── */
+  const PORT = {{ port }};
+  let peersData   = [];
+  let currentPeer = null;
+
+  /* ─── Utilities ──────────────────────────────────────────────────────── */
+  function fmt(bytes) {
+    if (bytes < 1024)       return bytes + ' B';
+    if (bytes < 1048576)    return (bytes / 1024).toFixed(1) + ' KB';
+    if (bytes < 1073741824) return (bytes / 1048576).toFixed(1) + ' MB';
+    return (bytes / 1073741824).toFixed(2) + ' GB';
+  }
+
+  function fileIcon(name) {
+    const ext = (name.split('.').pop() || '').toLowerCase();
+    const map = {
+      jpg:'🖼️', jpeg:'🖼️', png:'🖼️', gif:'🖼️', webp:'🖼️', svg:'🖼️', bmp:'🖼️', ico:'🖼️',
+      mp4:'🎬', avi:'🎬', mov:'🎬', mkv:'🎬', wmv:'🎬', webm:'🎬',
+      mp3:'🎵', wav:'🎵', flac:'🎵', ogg:'🎵', aac:'🎵', m4a:'🎵',
+      pdf:'📋',
+      doc:'📝', docx:'📝', odt:'📝', rtf:'📝',
+      xls:'📊', xlsx:'📊', csv:'📊', ods:'📊',
+      ppt:'📊', pptx:'📊',
+      txt:'📄', md:'📄', log:'📄',
+      zip:'📦', rar:'📦', tar:'📦', gz:'📦', '7z':'📦', bz2:'📦',
+      py:'💻', js:'💻', ts:'💻', html:'💻', css:'💻', java:'💻', cpp:'💻',
+      c:'💻', go:'💻', rs:'💻', json:'💻', xml:'💻', sh:'💻', bat:'💻', ps1:'💻',
+      exe:'⚙️', msi:'⚙️', dmg:'⚙️', deb:'⚙️', rpm:'⚙️', apk:'⚙️',
+      iso:'💿', img:'💿',
+    };
+    return map[ext] || '📁';
+  }
+
+  function toast(msg, type = 'info') {
+    const el = document.createElement('div');
+    el.className = `toast ${type}`;
+    el.textContent = msg;
+    document.getElementById('toasts').appendChild(el);
+    setTimeout(() => el.remove(), 3500);
+  }
+
+  /* ─── Tabs ───────────────────────────────────────────────────────────── */
+  function switchTab(tab) {
+    document.getElementById('view-mine').style.display = tab === 'mine' ? '' : 'none';
+    document.getElementById('view-peer').style.display = tab === 'peer' ? '' : 'none';
+    document.getElementById('tab-mine').className = 'tab' + (tab === 'mine' ? ' active' : '');
+    document.getElementById('tab-peer').className = 'tab' + (tab === 'peer' ? ' active' : '');
+  }
+
+  /* ─── Peers ──────────────────────────────────────────────────────────── */
+  async function refreshPeers() {
+    try {
+      const peers = await fetch('/api/peers').then(r => r.json());
+      peersData = peers;
+      renderPeers(peers);
+      document.getElementById('peer-count').textContent = peers.length;
+      document.getElementById('discovery-status').innerHTML =
+        `<span style="width:8px;height:8px;background:var(--success);border-radius:50%;box-shadow:0 0 5px var(--success);display:inline-block"></span>
+         ${peers.length} peer${peers.length !== 1 ? 's' : ''} online`;
+    } catch (_) { /* server unreachable */ }
+  }
+
+  function renderPeers(peers) {
+    const list = document.getElementById('peers-list');
+    if (!peers.length) {
+      list.innerHTML = `<div class="no-peers">
+        <div class="no-peers-icon">📡</div>
+        No devices found.<br>Make sure LAN Share is running on other computers.
+      </div>`;
+      return;
+    }
+    list.innerHTML = peers.map((p, i) => `
+      <div class="peer-item ${currentPeer && currentPeer.device_id === p.device_id ? 'active' : ''}"
+           onclick="selectPeer(${i})">
+        <div class="dot"></div>
+        <div class="peer-info">
+          <div class="peer-name">${escHtml(p.device_name)}</div>
+          <div class="peer-addr">${p.ip}:${p.port}</div>
+        </div>
+      </div>
+    `).join('');
+  }
+
+  function escHtml(s) {
+    return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+  }
+
+  async function selectPeer(idx) {
+    currentPeer = peersData[idx];
+    document.getElementById('peer-tab-label').textContent = currentPeer.device_name;
+    document.getElementById('tab-peer').style.display = '';
+    switchTab('peer');
+    renderPeers(peersData);
+    await loadPeerFiles(currentPeer);
+  }
+
+  function showMyFiles() {
+    currentPeer = null;
+    switchTab('mine');
+    renderPeers(peersData);
+  }
+
+  /* ─── My Files ───────────────────────────────────────────────────────── */
+  async function loadMyFiles() {
+    const container = document.getElementById('my-files');
+    try {
+      const files = await fetch('/api/files').then(r => r.json());
+      if (!files.length) {
+        container.innerHTML = `<div class="empty">
+          <div class="empty-icon">📂</div>
+          <div class="empty-text">No files shared yet.<br>Upload files to share them with devices on your network.</div>
+        </div>`;
+        return;
+      }
+      container.innerHTML = files.map(f => `
+        <div class="file-card">
+          <div class="file-icon">${fileIcon(f.name)}</div>
+          <div class="file-name">${escHtml(f.name)}</div>
+          <div class="file-size">${fmt(f.size)}</div>
+          <div class="file-actions">
+            <a class="btn btn-primary btn-sm" href="/api/download/${encodeURIComponent(f.name)}" download>↓ Save</a>
+            <button class="btn btn-danger btn-sm" onclick="deleteFile('${escHtml(f.name)}')">✕</button>
+          </div>
+        </div>
+      `).join('');
+    } catch (e) {
+      container.innerHTML = `<div class="empty"><div class="empty-text">Could not load files.</div></div>`;
+    }
+  }
+
+  async function deleteFile(name) {
+    if (!confirm(`Delete "${name}"?`)) return;
+    await fetch(`/api/delete/${encodeURIComponent(name)}`, { method: 'DELETE' });
+    toast(`Deleted ${name}`, 'info');
+    loadMyFiles();
+  }
+
+  /* ─── Peer Files ─────────────────────────────────────────────────────── */
+  async function loadPeerFiles(peer) {
+    const container = document.getElementById('peer-files');
+    container.innerHTML = `<div class="empty">
+      <span class="spin" style="margin:0 auto 12px;display:block"></span>
+      Connecting to ${escHtml(peer.device_name)}…
+    </div>`;
+    try {
+      const files = await fetch(`/api/peer-files?ip=${peer.ip}&port=${peer.port}`).then(r => r.json());
+      if (!files.length) {
+        container.innerHTML = `<div class="empty">
+          <div class="empty-icon">📂</div>
+          <div class="empty-text">${escHtml(peer.device_name)} has no shared files yet.</div>
+        </div>`;
+        return;
+      }
+      container.innerHTML = files.map(f => `
+        <div class="file-card">
+          <div class="file-icon">${fileIcon(f.name)}</div>
+          <div class="file-name">${escHtml(f.name)}</div>
+          <div class="file-size">${fmt(f.size)}</div>
+          <div class="file-actions">
+            <a class="btn btn-primary btn-sm"
+               href="/api/peer-download?ip=${peer.ip}&port=${peer.port}&file=${encodeURIComponent(f.name)}"
+               download="${escHtml(f.name)}">
+              ↓ Download
+            </a>
+          </div>
+        </div>
+      `).join('');
+    } catch (e) {
+      container.innerHTML = `<div class="empty">
+        <div class="empty-icon">⚠️</div>
+        <div class="empty-text">Could not reach ${escHtml(peer.device_name)}.<br>Check that the app is still running.</div>
+      </div>`;
+    }
+  }
+
+  /* ─── Upload ─────────────────────────────────────────────────────────── */
+  const uploadZone = document.getElementById('upload-zone');
+  const fileInput  = document.getElementById('file-input');
+
+  fileInput.addEventListener('change', () => handleFiles(fileInput.files));
+
+  uploadZone.addEventListener('dragover', e => { e.preventDefault(); uploadZone.classList.add('over'); });
+  uploadZone.addEventListener('dragleave', () => uploadZone.classList.remove('over'));
+  uploadZone.addEventListener('drop', e => {
+    e.preventDefault();
+    uploadZone.classList.remove('over');
+    handleFiles(e.dataTransfer.files);
+  });
+
+  function handleFiles(files) {
+    [...files].forEach(uploadOne);
+    fileInput.value = '';
+  }
+
+  function uploadOne(file) {
+    const progressArea = document.getElementById('upload-progress');
+    const safeId = 'p' + Math.random().toString(36).slice(2);
+
+    const item = document.createElement('div');
+    item.className = 'prog-item';
+    item.innerHTML = `
+      <div class="prog-row">
+        <span>${escHtml(file.name)}</span>
+        <span class="prog-pct" id="${safeId}-pct">0%</span>
+      </div>
+      <div class="prog-bar"><div class="prog-fill" id="${safeId}-fill" style="width:0%"></div></div>
+    `;
+    progressArea.appendChild(item);
+
+    const xhr = new XMLHttpRequest();
+    const fd  = new FormData();
+    fd.append('file', file);
+
+    xhr.upload.onprogress = e => {
+      if (!e.lengthComputable) return;
+      const pct = Math.round((e.loaded / e.total) * 100);
+      const fill = document.getElementById(`${safeId}-fill`);
+      const pctEl = document.getElementById(`${safeId}-pct`);
+      if (fill) fill.style.width = pct + '%';
+      if (pctEl) pctEl.textContent = pct + '%';
+    };
+
+    xhr.onload = () => {
+      item.remove();
+      if (xhr.status === 200) {
+        toast(`Uploaded ${file.name}`, 'success');
+        loadMyFiles();
+      } else {
+        toast(`Failed to upload ${file.name}`, 'error');
+      }
+    };
+
+    xhr.onerror = () => { item.remove(); toast(`Upload error: ${file.name}`, 'error'); };
+
+    xhr.open('POST', '/api/upload');
+    xhr.send(fd);
+  }
+
+  /* ─── Init ───────────────────────────────────────────────────────────── */
+  loadMyFiles();
+  refreshPeers();
+  setInterval(refreshPeers, 3000);
+  setInterval(loadMyFiles, 5000);
+</script>
+</body>
+</html>
