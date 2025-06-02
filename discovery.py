@@ -12,9 +12,10 @@ import uuid
 
 
 DISCOVERY_PORT = 55432
-BROADCAST_INTERVAL = 3.0
-PEER_TIMEOUT = 12.0
+BROADCAST_INTERVAL = 2.5
+PEER_TIMEOUT = 10.0
 MSG_TYPE = "lan-share-v1"
+MAX_MESSAGE_SIZE = 4096
 
 
 class PeerDiscovery:
@@ -77,7 +78,7 @@ class PeerDiscovery:
 
         while self._running:
             try:
-                data, addr = sock.recvfrom(2048)
+                data, addr = sock.recvfrom(MAX_MESSAGE_SIZE)
                 self._handle(data, addr[0])
             except socket.timeout:
                 self._evict_stale()
