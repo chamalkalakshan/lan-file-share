@@ -106,16 +106,21 @@ def peer_download():
             stream=True,
             timeout=120,
         ) as r:
+            r.raise_for_status()
             for chunk in r.iter_content(chunk_size=65536):
                 if chunk:
                     yield chunk
 
-    headers = {"Content-Disposition": f'attachment; filename="{filename}"'}
-    return Response(
-        stream_with_context(generate()),
-        content_type="application/octet-stream",
-        headers=headers,
-    )
+    safe_name = os.path.basename(filename)
+    headers = {"Content-Disposition": f'attachment; filename="{safe_name}"'}
+    try:
+        return Response(
+            stream_with_context(generate()),
+            content_type="application/octet-stream",
+            headers=headers,
+        )
+    except Exception as exc:
+        return jsonify({"error": str(exc)}), 502
 
 
 if __name__ == "__main__":
